@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CloudHost - Deploy Frontend & Backends Instantly</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        /* GEMINI / VERCEL STYLE CLEAN UI */
+        :root {
+            --bg-main: #fafafa; --bg-card: #ffffff; --text-main: #1f2937; --text-light: #64748b;
+            --accent: #1a73e8; --border-color: #e2e8f0;
+        }
+        body { font-family: 'Outfit', sans-serif; background-color: var(--bg-main); color: var(--text-main); margin: 0; overflow-x: hidden; }
+        .font-mono { font-family: 'Fira Code', monospace; }
+        
+        /* Glassmorphism Header */
+        header { background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border-color); position: sticky; top: 0; z-index: 100; }
+        
+        /* Smooth View Animations */
+        .view-section { display: none; animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        .view-section.active { display: block; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Cards & Drag-Drop */
+        .glass-card { background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 24px; box-shadow: 0 4px 20px rgba(0,0,0,0.03); transition: transform 0.3s, box-shadow 0.3s; }
+        .glass-card:hover { box-shadow: 0 8px 30px rgba(0,0,0,0.06); }
+        
+        .drag-area { border: 2px dashed #cbd5e1; border-radius: 20px; background: #f8fafc; padding: 40px; text-align: center; cursor: pointer; transition: all 0.3s; }
+        .drag-area:hover, .drag-area.active { border-color: var(--accent); background: #eff6ff; }
+        
+        /* Enterprise Buttons */
+        .btn-primary { background: var(--text-main); color: white; border-radius: 12px; font-weight: 600; padding: 12px 24px; transition: all 0.3s; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        .btn-primary:hover:not(:disabled) { background: #000000; transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,0.15); }
+        .btn-primary:disabled { background: #cbd5e1; cursor: not-allowed; transform: none; }
+        
+        .btn-blue { background: linear-gradient(135deg, #1a73e8, #2563eb); color: white; border-radius: 12px; font-weight: 600; padding: 12px 24px; transition: all 0.3s; box-shadow: 0 4px 15px rgba(26, 115, 232, 0.25); }
+        .btn-blue:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(26, 115, 232, 0.4); }
+        
+        /* Status Indicators */
+        .status-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+        .status-running { background: #10b981; box-shadow: 0 0 10px rgba(16, 185, 129, 0.6); animation: pulse 2s infinite; }
+        .status-stopped { background: #ef4444; }
+        @keyframes pulse { 0% { transform: scale(0.95); opacity: 1; } 50% { transform: scale(1.1); opacity: 0.7; } 100% { transform: scale(0.95); opacity: 1; } }
+
+        /* Progress Bar */
+        .quota-bar { width: 100%; height: 8px; background: #e2e8f0; border-radius: 10px; overflow: hidden; }
+        .quota-fill { height: 100%; background: linear-gradient(90deg, #1a73e8, #8b5cf6); transition: width 0.5s ease; }
+    </style>
+</head>
+<body>
+
+    <!-- Header Navigation -->
+    <header class="px-8 py-4 flex justify-between items-center">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-gradient-to-br from-slate-800 to-black rounded-xl flex items-center justify-center shadow-lg">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+            </div>
+            <div>
+                <h1 class="text-xl font-extrabold tracking-tight leading-none text-slate-900">CloudHost.</h1>
+                <p class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mt-0.5">Enterprise PaaS</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-6">
+            <nav class="hidden md:flex gap-6 font-semibold text-sm text-slate-600">
+                <a href="#" onclick="switchView('view-dash')" class="hover:text-black transition-colors">Dashboard</a>
+                <a href="#" onclick="switchView('view-deploy')" class="hover:text-black transition-colors">Deploy New</a>
+                <a href="#" onclick="switchView('view-domains')" class="hover:text-black transition-colors">Domains</a>
+            </nav>
+            <div class="flex items-center gap-3 border-l border-slate-200 pl-6">
+                <div class="text-right hidden sm:block">
+                    <p class="text-xs font-bold text-slate-800">Admin User</p>
+                    <p class="text-[10px] text-slate-500 font-mono">Premium Tier</p>
+                </div>
+                <img src="https://ui-avatars.com/api/?name=Admin&background=1a73e8&color=fff&rounded=true" alt="User" class="w-9 h-9">
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto p-6 md:p-12">
+        
+        <!-- Config Alert (Must link UI to Backend) -->
+        <div class="bg-blue-50 border border-blue-200 rounded-2xl p-5 mb-8 flex justify-between items-center">
+            <div>
+                <h4 class="font-bold text-blue-800 text-sm flex items-center gap-2">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+                    System Gateway Configuration
+                </h4>
+                <p class="text-xs text-blue-600 mt-1 font-medium">Please configure your backend Engine URL before deploying projects.</p>
+            </div>
+            <div class="flex gap-2 w-full max-w-sm">
+                <input type="text" id="engineUrl" placeholder="http://your-backend-ip" value="http://localhost:80" class="flex-1 border border-blue-200 rounded-lg px-3 text-sm font-mono outline-none focus:border-blue-400">
+                <button onclick="fetchStats()" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-bold">Connect</button>
+            </div>
+        </div>
+
+        <!-- VIEW: DASHBOARD (Overview) -->
+        <div id="view-dash" class="view-section active">
+            <div class="flex flex-col md:flex-row justify-between md:items-end mb-10 gap-4">
+                <div>
+                    <h2 class="text-4xl font-extrabold text-slate-900 tracking-tight">Deployments</h2>
+                    <p class="text-slate-500 mt-2 font-medium">Manage your static sites and dynamic Node.js backend servers.</p>
+                </div>
+                <button onclick="switchView('view-deploy')" class="btn-primary flex items-center gap-2">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                    New Project
+                </button>
+            </div>
+
+            <!-- Stats Overview -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-10">
+                <div class="glass-card p-6">
+                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">Active Projects</h4>
+                    <div class="text-4xl font-black text-slate-800" id="stat-projects">0</div>
+                </div>
+                <div class="glass-card p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-widest">Free Domains Used</h4>
+                        <span class="text-xs font-bold bg-slate-100 text-slate-600 px-2 py-1 rounded border border-slate-200">Max 3</span>
+                    </div>
+                    <div class="text-4xl font-black text-slate-800 mb-3"><span id="stat-domains">0</span> <span class="text-lg text-slate-400">/ 3</span></div>
+                    <div class="quota-bar"><div class="quota-fill" id="stat-quota-bar" style="width: 0%;"></div></div>
+                </div>
+                <div class="glass-card p-6 bg-gradient-to-br from-slate-900 to-black text-white border-none relative overflow-hidden">
+                    <div class="absolute right-0 top-0 opacity-10 p-4"><svg width="80" height="80" viewBox="0 0 24 24" fill="currentColor"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg></div>
+                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">Server Status</h4>
+                    <div class="text-2xl font-black text-white flex items-center gap-3">
+                        <span class="status-dot status-running"></span> Engine Online
+                    </div>
+                    <p class="text-xs text-slate-400 mt-2 font-mono">Reverse Proxy Active</p>
+                </div>
+            </div>
+
+            <!-- Project List -->
+            <h3 class="text-xl font-bold mb-4 border-b border-slate-100 pb-4">Your Apps</h3>
+            <div id="projectList" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Data will populate here -->
+                <div class="glass-card p-12 text-center col-span-full">
+                    <div class="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-4 text-slate-400"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg></div>
+                    <p class="text-slate-500 font-medium">No projects deployed yet. Connect your engine and click "New Project".</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW: DEPLOYMENT ENGINE -->
+        <div id="view-deploy" class="view-section">
+            <h2 class="text-4xl font-extrabold text-slate-900 tracking-tight mb-2">Deploy a new Project</h2>
+            <p class="text-slate-500 font-medium mb-10">Upload a `.zip` containing your website or Node.js Backend. The engine will auto-detect the architecture and spawn it.</p>
+            
+            <div class="glass-card p-10 max-w-3xl mx-auto">
+                <div class="mb-8">
+                    <label class="block text-sm font-bold text-slate-700 mb-2">Project Name (Identifier)</label>
+                    <input type="text" id="uploadProjectName" placeholder="my-awesome-app" class="w-full border border-slate-200 bg-slate-50 rounded-xl px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-mono text-sm">
+                </div>
+
+                <div class="mb-10">
+                    <label class="block text-sm font-bold text-slate-700 mb-2">Source Code (.zip)</label>
+                    <input type="file" id="fileInput" accept=".zip" class="hidden">
+                    <div id="dropZone" class="drag-area" onclick="document.getElementById('fileInput').click()">
+                        <div class="w-16 h-16 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                        </div>
+                        <h4 class="text-lg font-bold text-slate-800 mb-1" id="dropText">Drag & Drop your .zip file here</h4>
+                        <p class="text-sm text-slate-500">Includes HTML/CSS or package.json for Backend Apps</p>
+                    </div>
+                </div>
+
+                <div class="bg-slate-50 p-5 rounded-xl border border-slate-100 mb-8">
+                    <h5 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Engine Auto-Detection Logic</h5>
+                    <ul class="text-sm text-slate-600 space-y-2 font-medium">
+                        <li class="flex items-center gap-2"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg> If <b>index.html</b> found -> Deploys as Ultra-fast Static Host.</li>
+                        <li class="flex items-center gap-2"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg> If <b>package.json</b> found -> Runs <code>npm install</code> & spawns Backend dynamically.</li>
+                    </ul>
+                </div>
+
+                <button id="btnDeploy" onclick="uploadProject()" class="btn-blue w-full py-4 text-lg flex items-center justify-center gap-2">
+                    Execute Deployment
+                </button>
+            </div>
+        </div>
+
+        <!-- VIEW: DOMAINS (Free 3 Custom Domains) -->
+        <div id="view-domains" class="view-section">
+            <h2 class="text-4xl font-extrabold text-slate-900 tracking-tight mb-2">Custom Domains</h2>
+            <p class="text-slate-500 font-medium mb-10">Attach your personal domains (.com, .in, .ai) to your deployed projects. You get 3 free assignments.</p>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-10">
+                <!-- Add Domain Form -->
+                <div class="glass-card p-8 h-fit">
+                    <h3 class="text-xl font-bold mb-6">Attach New Domain</h3>
+                    
+                    <div class="mb-5">
+                        <label class="block text-sm font-bold text-slate-700 mb-2">Select Target Project</label>
+                        <select id="domainProjectSelect" class="w-full border border-slate-200 bg-slate-50 rounded-xl px-4 py-3 outline-none focus:border-blue-500 text-sm font-medium cursor-pointer">
+                            <option value="">-- Loading Projects --</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-6">
+                        <label class="block text-sm font-bold text-slate-700 mb-2">Enter Custom Domain</label>
+                        <div class="flex">
+                            <span class="bg-slate-100 border border-slate-200 border-r-0 rounded-l-xl px-4 py-3 text-slate-400 font-mono text-sm flex items-center">https://</span>
+                            <input type="text" id="domainInput" placeholder="www.my-startup.com" class="flex-1 border border-slate-200 bg-white rounded-r-xl px-4 py-3 outline-none focus:border-blue-500 font-mono text-sm">
+                        </div>
+                    </div>
+
+                    <button id="btnDomain" onclick="addDomain()" class="btn-primary w-full py-3.5">Route Domain</button>
+                </div>
+
+                <!-- DNS Instructions -->
+                <div class="glass-card p-8 bg-[#0f172a] text-white">
+                    <div class="flex items-center gap-3 mb-6 border-b border-slate-700 pb-4">
+                        <div class="w-10 h-10 bg-blue-500/20 rounded-lg flex items-center justify-center text-blue-400">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-bold">DNS Configuration</h3>
+                            <p class="text-xs text-slate-400">Required step for domain propagation</p>
+                        </div>
+                    </div>
+                    
+                    <p class="text-sm text-slate-300 leading-relaxed mb-6">To make your domain work, you must log into your domain provider (GoDaddy, Hostinger) and create an <b>A Record</b> pointing to the Cloud Engine's IP address.</p>
+                    
+                    <div class="bg-black/50 border border-slate-700 rounded-xl p-4 font-mono text-sm mb-6">
+                        <div class="flex justify-between border-b border-slate-700 pb-2 mb-2">
+                            <span class="text-slate-400">Type</span><span class="font-bold text-blue-400">A</span>
+                        </div>
+                        <div class="flex justify-between border-b border-slate-700 pb-2 mb-2">
+                            <span class="text-slate-400">Name / Host</span><span class="font-bold text-white">@</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-400">Value / IP</span><span class="font-bold text-emerald-400">YOUR_SERVER_IP</span>
+                        </div>
+                    </div>
+                    <p class="text-[10px] text-slate-500 uppercase tracking-widest text-center">DNS changes can take up to 24 hours to propagate globally.</p>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-10 left-1/2 transform -translate-x-1/2 translate-y-20 opacity-0 bg-slate-900 text-white px-8 py-4 rounded-full shadow-2xl text-sm font-bold tracking-wide z-[300] transition-all flex items-center gap-3">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
+        <span id="toastMsg">Action Successful</span>
+    </div>
+
+    <script>
+        // DRAG AND DROP LOGIC
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const dropText = document.getElementById('dropText');
+        let selectedFile = null;
+
+        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('active'); });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('active'));
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault(); dropZone.classList.remove('active');
+            if(e.dataTransfer.files.length) { selectedFile = e.dataTransfer.files[0]; updateFileUI(); }
+        });
+        fileInput.addEventListener('change', () => { if(fileInput.files.length) { selectedFile = fileInput.files[0]; updateFileUI(); } });
+
+        function updateFileUI() {
+            if(selectedFile) {
+                dropZone.style.borderColor = "#10b981"; dropZone.style.background = "#ecfdf5";
+                dropText.innerHTML = `<span class="text-emerald-600">${selectedFile.name} (${(selectedFile.size/1024/1024).toFixed(2)} MB) Ready</span>`;
+            }
+        }
+
+        // ENGINE API CALLS
+        async function fetchStats() {
+            const url = document.getElementById('engineUrl').value;
+            try {
+                const res = await fetch(`${url}/api/dashboard/stats`);
+                if(!res.ok) throw new Error("Failed to connect");
+                const data = await res.json();
+                
+                // Update Overview
+                document.getElementById('stat-projects').innerText = data.projects.length;
+                document.getElementById('stat-domains').innerText = data.userStats.domainsUsed;
+                document.getElementById('stat-quota-bar').style.width = (data.userStats.domainsUsed / 3) * 100 + '%';
+                
+                // Render Project List
+                const list = document.getElementById('projectList');
+                const select = document.getElementById('domainProjectSelect');
+                list.innerHTML = ""; select.innerHTML = '<option value="">-- Choose Project --</option>';
+
+                if(data.projects.length === 0) {
+                    list.innerHTML = `<div class="glass-card p-12 text-center col-span-full text-slate-500">No apps deployed.</div>`;
+                } else {
+                    data.projects.forEach(p => {
+                        const isNode = p.type === 'dynamic_node';
+                        const typeBadge = isNode ? `<span class="bg-blue-100 text-blue-700 px-2 py-1 rounded text-[9px] font-bold uppercase tracking-widest border border-blue-200">Node.js Server (Port ${p.port})</span>` : `<span class="bg-emerald-100 text-emerald-700 px-2 py-1 rounded text-[9px] font-bold uppercase tracking-widest border border-emerald-200">Static Host</span>`;
+                        const domainsHtml = p.domains.length > 0 ? p.domains.map(d => `<a href="http://${d}" target="_blank" class="text-xs text-blue-600 hover:underline flex items-center gap-1"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg> ${d}</a>`).join('<br>') : '<span class="text-xs text-slate-400">No Custom Domain Attached</span>';
+
+                        list.innerHTML += `
+                            <div class="glass-card p-6 relative group overflow-hidden">
+                                <div class="absolute right-6 top-6"><span class="status-dot status-running"></span></div>
+                                <h4 class="text-xl font-bold text-slate-800 mb-1">${p.name}</h4>
+                                <p class="text-xs text-slate-400 font-mono mb-4">ID: ${p.id}</p>
+                                ${typeBadge}
+                                <div class="mt-6 pt-4 border-t border-slate-100">
+                                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Live URLs</p>
+                                    ${domainsHtml}
+                                </div>
+                            </div>
+                        `;
+                        select.innerHTML += `<option value="${p.id}">${p.name} (${p.id})</option>`;
+                    });
+                }
+                showToast("Connected to Cloud Engine!");
+            } catch(e) { showToast("Connection Error. Is Backend Engine running?"); }
+        }
+
+        async function uploadProject() {
+            if(!selectedFile) return showToast("Please select a .zip file first.");
+            const name = document.getElementById('uploadProjectName').value || "My-App";
+            const url = document.getElementById('engineUrl').value;
+            const btn = document.getElementById('btnDeploy');
+
+            const formData = new FormData();
+            formData.append("projectFile", selectedFile);
+            formData.append("projectName", name);
+
+            btn.disabled = true; btn.innerHTML = "Uploading & Spawning Container...";
+
+            try {
+                const res = await fetch(`${url}/api/deploy`, { method: "POST", body: formData });
+                const data = await res.json();
+                if(res.ok && data.success) { showToast("Deployment Successful!"); fetchStats(); switchView('view-dash'); }
+                else showToast(data.error || "Deployment Failed");
+            } catch(e) { showToast("Engine Offline or File too large."); }
+            finally { btn.disabled = false; btn.innerHTML = "Execute Deployment"; }
+        }
+
+        async function addDomain() {
+            const pid = document.getElementById('domainProjectSelect').value;
+            const domain = document.getElementById('domainInput').value.trim();
+            const url = document.getElementById('engineUrl').value;
+            const btn = document.getElementById('btnDomain');
+
+            if(!pid || !domain) return showToast("Select Project and Enter Domain.");
+            
+            btn.disabled = true; btn.innerHTML = "Routing DNS Engine...";
+
+            try {
+                const res = await fetch(`${url}/api/domains/add`, {
+                    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ projectId: pid, domain: domain })
+                });
+                const data = await res.json();
+                if(res.ok && data.success) { showToast(`Success! ${data.remainingFree} Free Domains Left.`); fetchStats(); switchView('view-dash'); document.getElementById('domainInput').value=''; }
+                else showToast(data.error || "Routing Failed.");
+            } catch(e) { showToast("Network Error."); }
+            finally { btn.disabled = false; btn.innerHTML = "Route Domain"; }
+        }
+
+        // UTILS
+        function switchView(id) {
+            document.querySelectorAll('.view-section').forEach(e => e.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+        function showToast(m) {
+            const t = document.getElementById('toast'); t.querySelector('span').innerText = m;
+            t.classList.remove('translate-y-20', 'opacity-0'); setTimeout(()=>t.classList.add('translate-y-20', 'opacity-0'), 4000);
+        }
+        
+        // Auto connect on load
+        window.onload = fetchStats;
+    </script>
+</body>
+</html>
